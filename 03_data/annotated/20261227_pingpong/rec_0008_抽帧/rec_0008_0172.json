@@ -1,0 +1,40 @@
+{
+  "version": "4.1.3",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "pingpong",
+      "score": null,
+      "points": [
+        [
+          334.5774647887325,
+          185.49295774647894
+        ],
+        [
+          406.69014084507046,
+          185.49295774647894
+        ],
+        [
+          406.69014084507046,
+          254.78873239436618
+        ],
+        [
+          334.5774647887325,
+          254.78873239436618
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "rec_0008_0172.jpg",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 800
+}

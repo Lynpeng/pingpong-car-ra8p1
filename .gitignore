@@ -1,0 +1,34 @@
+# Build outputs / IDE workspace
+**/Debug/
+01_firmware/workspace/
+**/__pycache__/
+*.pyc
+
+# Raw recordings and temporary data (too large for git)
+03_data/raw/
+03_data/frames/
+03_data/annotated/batch_20261227/
+
+# Baseline firmware projects (not part of the public upload; 40_pingpong_car is the main project)
+01_firmware/projects/27_dvp_camera/
+01_firmware/projects/28_dvp_record/
+01_firmware/projects/31_fatfs/
+
+# Archive / backups
+05_archive/
+*.bak
+*.log
+
+# Model intermediates / duplicates (selected exports are tracked explicitly)
+04_ai/exports/v1_tinyw07/deploy_u55/
+04_ai/exports/v1_tinyw07/vela_u55/
+04_ai/exports/v1_tinyw07/pingpong_tinyw07_320.onnx
+04_ai/exports/v1_tinyw07/pingpong_tinyw07_320_float32.tflite
+04_ai/exports/v2_tinyw07_2cls/package/
+04_ai/exports/v2_tinyw07_2cls/saved_model_2out/
+04_ai/exports/v2_tinyw07_2cls/board_model_candidate/
+04_ai/runs/*/weights/
+
+# OS files
+.DS_Store
+Thumbs.db

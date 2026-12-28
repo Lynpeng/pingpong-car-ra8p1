@@ -1,0 +1,523 @@
+{
+ "project": "PingPongCar",
+ "updated": "2026-12-28 20:45",
+ "summary": "RA8P1 + OV5640(ATK-MC5640 DVP) + 电容屏省略 + 两轮差速 TB6612 + 7.4V 锂电池 + 充电宝主控供电",
+ "controller": {
+  "board": "ATK-DNRA8P1",
+  "mcu": "R7KA8P1KFLCAC",
+  "firmware_dir": "01_firmware/projects/40_pingpong_car",
+  "camera": "ATK-MC5640 V1.2 (OV5640 DVP, 2x9 header on P3)",
+  "storage": "onboard TF card socket, FAT32, volume 0:/",
+  "debug_uart": "USB_TTL (CH343), 115200 8N1, UART9 P208/P209, P1 jumper shorted",
+  "firmware_baseline": "01_firmware/projects/28_dvp_record (相机+TF卡录像基线), 27_dvp_camera (采集验证), 31_fatfs (TF卡验证)"
+ },
+ "power": {
+  "main_controller": "充电宝 5V -> Type-C USB_SLAVE 给 RA8P1 供电",
+  "motor_driver": "7.4V 2S 锂电池 -> TB6612 模块 J8 (4.5-15V 输入), SW1 开关",
+  "common_ground": "电池负极 <-> TB6612 GND 排针 <-> RA8P1 底板 GND (5V/3.3V 电源排针的 GND); J6 上没有 GND",
+  "forbidden": [
+   "不要把驱动板 5V/3.3V 输出接到 RA8P1 电源脚",
+   "不要把 7.4V 接到 RA8P1 任何引脚",
+   "TB6612 H2 的 5V 脚不接 (编码器 3V3/GND 由电机 6Pin 线提供)"
+  ],
+  "boot_order": "先开充电宝(主控启动) -> 再开驱动板 SW1; 停车先断 SW1"
+ },
+ "motor_driver": {
+  "module": "TB6612 双路驱动底板 (带 5V/3.3V 降压、编码器接口)",
+  "motor_a": "左轮, H1: AIN1/AIN2/PWMA, 电机口: AO1/AO2/3V3/GND/E1A/E1B",
+  "motor_b": "右轮, H1: BIN1/BIN2/PWMB, 电机口: BO1/BO2/3V3/GND/E2A/E2B",
+  "h1_order_top_to_bottom": [
+   "PWMB",
+   "BIN2",
+   "BIN1",
+   "STBY",
+   "AIN1",
+   "AIN2",
+   "PWMA"
+  ],
+  "h2_order_top_to_bottom": [
+   "2B",
+   "2A",
+   "1B",
+   "1A",
+   "GND",
+   "5V"
+  ],
+  "pwm_hz": 20000,
+  "deadzone_percent": 5,
+  "max_duty_percent": 90,
+  "direction_logic": {
+   "AIN1=1,AIN2=0": "motor A forward (or reverse depending on wiring; swap AO1/AO2 or negate in software)",
+   "BIN1=1,BIN2=0": "motor B forward",
+   "IN1=IN2=0": "coast",
+   "IN1=IN2=1": "brake",
+   "STBY": "1 = enable, 0 = disable (pull low on fault/reset)"
+  }
+ },
+ "ra8p1_pins": {
+  "header": "J6 EXIO 2x15, 只用偶数脚 (3.3V); 奇数脚(1,3,...,29) 为 1.8V 不可接 TB6612/编码器",
+  "used_even_pins_consecutive": "J6-2 到 J6-22 连续 11 根, J6-24~J6-30 空闲",
+  "pwm": {
+   "PWMA": {
+    "mcu_pin": "P408",
+    "j6_pin": 2,
+    "peripheral": "GPT10 GTIOC10A"
+   },
+   "PWMB": {
+    "mcu_pin": "P710",
+    "j6_pin": 12,
+    "peripheral": "GPT11 GTIOC11B"
+   }
+  },
+  "gpio": {
+   "AIN1": {
+    "mcu_pin": "PB00",
+    "j6_pin": 4
+   },
+   "AIN2": {
+    "mcu_pin": "PB02",
+    "j6_pin": 6
+   },
+   "BIN1": {
+    "mcu_pin": "P705",
+    "j6_pin": 8
+   },
+   "BIN2": {
+    "mcu_pin": "P709",
+    "j6_pin": 10
+   },
+   "STBY": {
+    "mcu_pin": "P615",
+    "j6_pin": 14
+   }
+  },
+  "encoder": {
+   "note": "H2 从上到下 2B/2A/1B/1A 对应 J6-16/18/20/22 顺序排列; 左轮=1A/1B, 右轮=2A/2B",
+   "2B": {
+    "mcu_pin": "P007",
+    "j6_pin": 16,
+    "irq": "IRQ28"
+   },
+   "2A": {
+    "mcu_pin": "P008",
+    "j6_pin": 18,
+    "irq": "IRQ12"
+   },
+   "1B": {
+    "mcu_pin": "P009",
+    "j6_pin": 20,
+    "irq": "IRQ13"
+   },
+   "1A": {
+    "mcu_pin": "P012",
+    "j6_pin": 22,
+    "irq": "IRQ15"
+   }
+  },
+  "wiring_table_j6_order": [
+   {
+    "j6_pin": 2,
+    "mcu_pin": "P408",
+    "signal": "PWMA",
+    "tb6612": "H1-7"
+   },
+   {
+    "j6_pin": 4,
+    "mcu_pin": "PB00",
+    "signal": "AIN1",
+    "tb6612": "H1-5"
+   },
+   {
+    "j6_pin": 6,
+    "mcu_pin": "PB02",
+    "signal": "AIN2",
+    "tb6612": "H1-6"
+   },
+   {
+    "j6_pin": 8,
+    "mcu_pin": "P705",
+    "signal": "BIN1",
+    "tb6612": "H1-3"
+   },
+   {
+    "j6_pin": 10,
+    "mcu_pin": "P709",
+    "signal": "BIN2",
+    "tb6612": "H1-2"
+   },
+   {
+    "j6_pin": 12,
+    "mcu_pin": "P710",
+    "signal": "PWMB",
+    "tb6612": "H1-1"
+   },
+   {
+    "j6_pin": 14,
+    "mcu_pin": "P615",
+    "signal": "STBY",
+    "tb6612": "H1-4"
+   },
+   {
+    "j6_pin": 16,
+    "mcu_pin": "P007",
+    "signal": "2B",
+    "tb6612": "H2-1"
+   },
+   {
+    "j6_pin": 18,
+    "mcu_pin": "P008",
+    "signal": "2A",
+    "tb6612": "H2-2"
+   },
+   {
+    "j6_pin": 20,
+    "mcu_pin": "P009",
+    "signal": "1B",
+    "tb6612": "H2-3"
+   },
+   {
+    "j6_pin": 22,
+    "mcu_pin": "P012",
+    "signal": "1A",
+    "tb6612": "H2-4"
+   }
+  ]
+ },
+ "software_plan": {
+  "state_machine": [
+   "INIT",
+   "SEARCH_BALL",
+   "TRACK_BALL",
+   "CAPTURED",
+   "FIND_GOAL",
+   "GOAL_LOST",
+   "APPROACH_GOAL",
+   "BACKOFF_GOAL",
+   "GOAL_FOUND"
+  ],
+  "ball_enter_box": "球心进入 ENTRY 区且速度朝 BOX 方向, 连续 N 帧无检测 -> CAPTURED (不判丢球)",
+  "ball_lost": "非 ENTRY 区域消失或超时 -> SEARCH_BALL, 先朝最后消失方向转再整圈扫描",
+  "rotation_control": "编码器速度 PI 内环 + 差速里程计估角(Δθ=(ΔcR-ΔcL)*k*r/L); 视觉 goal 居中用 P 控制 ω=Kp*e, 死区+滞回+连续3帧确认; 板载 QMI8658A 可用时也可陀螺仪积分",
+  "models": "2类小模型 YOLOv8 tiny w07 (width 0.07, 320输入, int8) + Vela ethos-u55-256; 权重/arena 见 model 字段",
+  "entry_box_zones": "运行时配置多边形 ENTRY/BOX (图像坐标), 相机和框固定, 标定一次"
+ },
+ "documents": [
+  "HANDOVER_AI.md",
+  "README.md",
+  "00_docs/乒乓球追踪小车_录像采集与实施方案.md",
+  "00_docs/乒乓球追踪小车_方案修订V2_ESP32S3无摄像头.md"
+ ],
+ "firmware": {
+  "active_project": "01_firmware/projects/40_pingpong_car",
+  "note": "总工程，由 28_dvp_record 复制；保留相机/FATFS 代码，当前 hal_entry 为电机/编码器自检",
+  "fsp_components_added": [
+   "r_gpt",
+   "r_icu",
+   "r_iic_master"
+  ],
+  "fsp_generated_instances": {
+   "PWM_A": {
+    "instance": "g_timer_pwm_a",
+    "channel": "GPT10",
+    "pin": "GTIOC10A/P408",
+    "period": "20 kHz",
+    "api_pin": "GPT_IO_PIN_GTIOCA",
+    "actual_wheel": "右轮 (实测)",
+    "order": 1
+   },
+   "PWM_B": {
+    "instance": "g_timer_pwm_b",
+    "channel": "GPT11",
+    "pin": "GTIOC11B/P710",
+    "period": "20 kHz",
+    "api_pin": "GPT_IO_PIN_GTIOCB",
+    "actual_wheel": "左轮 (实测)",
+    "order": 2
+   },
+   "ENC_1A": {
+    "instance": "g_ext_irq_enc_1a",
+    "channel": 15,
+    "pin": "P012",
+    "trigger": "both edges",
+    "callback": "encoder_1a_cb",
+    "actual_wheel": "右轮"
+   },
+   "ENC_1B": {
+    "instance": "g_ext_irq_enc_1b",
+    "channel": 13,
+    "pin": "P009",
+    "trigger": "both edges",
+    "callback": "encoder_1b_cb",
+    "actual_wheel": "右轮"
+   },
+   "ENC_2A": {
+    "instance": "g_ext_irq_enc_2a",
+    "channel": 12,
+    "pin": "P008",
+    "trigger": "both edges",
+    "callback": "encoder_2a_cb",
+    "actual_wheel": "左轮"
+   },
+   "ENC_2B": {
+    "instance": "g_ext_irq_enc_2b",
+    "channel": 28,
+    "pin": "P007",
+    "trigger": "both edges",
+    "callback": "encoder_2b_cb",
+    "actual_wheel": "左轮"
+   },
+   "IIC0_IMU": {
+    "instance": "g_i2c_master0",
+    "peripheral": "IIC0 (r_iic_master)",
+    "pins": "SCL0=P410, SDA0=P409",
+    "slave": "0x6A QMI8658A",
+    "dtc": [
+     "g_transfer_imu_tx",
+     "g_transfer_imu_rx"
+    ],
+    "callback": "i2c_master_callback"
+   }
+  },
+  "gpio_output_pins_fsp": [
+   "PB00 AIN1",
+   "PB02 AIN2",
+   "P705 BIN1",
+   "P709 BIN2",
+   "P615 STBY"
+  ],
+  "bsp_modules": {
+   "BSP/MOTOR/motor.c|h": {
+    "api": [
+     "motor_init",
+     "motor_enable",
+     "motor_disable",
+     "motor_set(left,right)",
+     "motor_stop",
+     "motor_brake"
+    ],
+    "range": "-1000..+1000, 正值为正转; duty=|cmd|/10 %, 死区 5%, 上限 90%",
+    "sign_fix": "MOTOR_LEFT_SIGN=1 / MOTOR_RIGHT_SIGN=-1 (s_ch 表映射: 左->通道B/GPT11, 右->通道A/GPT10)"
+   },
+   "BSP/ENCODER/encoder.c|h": {
+    "api": [
+     "encoder_init",
+     "encoder_update",
+     "encoder_get_count(id)",
+     "encoder_get_speed(id)"
+    ],
+    "decode": "A/B both-edge x4; speed in counts/s updated every >=2 ms via DWT CYCCNT",
+    "ids": "ENCODER_LEFT=0 (1A=P012/1B=P009), ENCODER_RIGHT=1 (2A=P008/2B=P007)",
+    "sign_fix": "ENCODER_LEFT_SIGN=-1 / ENCODER_RIGHT_SIGN=-1; 左轮=2A/2B(P008/P007), 右轮=1A/1B(P012/P009)"
+   },
+   "BSP/CHASSIS/chassis.c|h": {
+    "api": [
+     "chassis_init",
+     "chassis_drive(linear,angular)",
+     "chassis_spin(speed)",
+     "chassis_stop",
+     "chassis_brake"
+    ],
+    "mix": "left=linear+angular, right=linear-angular; spin(speed): left=-speed, right=+speed (speed>0 左转)"
+   },
+   "BSP/ROBOT/robot_params.h": {
+    "params": [
+     "ENC_CPR=6000 (原2112偏小约2.8倍: 10cm后退实测3-4cm; 待手转一轮标定 cnt 差值)",
+     "WHEEL_RADIUS_M=0.0325 (实测: 直径65mm胶轮)",
+     "WHEELBASE_M=0.135 (实测 13~14cm 轮中心距)",
+     "CTRL_FREQ_HZ=200"
+    ],
+    "calibration_note": "改 ENC_CPR 后, 所有 m/s、rad/s 速度宏需按 6000/新CPR 同比例调整, 以保持实际车速不变"
+   },
+   "BSP/ODOM/odometry.c|h": {
+    "api": [
+     "odometry_init",
+     "odometry_reset",
+     "odometry_update"
+    ],
+    "fields": "g_odom: left_cps/right_cps, left_mps/right_mps, v_mps, w_radps, dist_l_m/dist_r_m, theta_rad(左转为正/逆时针), dt_s",
+    "note": "200 Hz 主循环调用, 内部用 DWT 算 dt; 角度= (vR-vL)*dt/WHEELBASE"
+   },
+   "BSP/CTRL/speed_ctrl.c|h": {
+    "api": [
+     "speed_ctrl_init",
+     "speed_ctrl_reset",
+     "speed_ctrl_set_wheel_cps(l,r)",
+     "speed_ctrl_set_velocity(v_mps,w_radps)",
+     "speed_ctrl_update"
+    ],
+    "pi": "Kp=0.030 %/(counts/s), Ki=0.400, 积分限幅±60%, 输出duty限幅±90%, 目标斜率限幅 2500 counts/s^2 (原8000, 缓起防打滑)",
+    "mix": "vl=v-w*L/2, vr=v+w*L/2"
+   },
+   "BSP/STATE/state_machine.c|h": {
+    "api": [
+     "sm_init",
+     "sm_update",
+     "sm_get_state",
+     "sm_state_name",
+     "sm_cmd_start_search",
+     "sm_cmd_captured",
+     "sm_cmd_reset"
+    ],
+    "states": [
+     "INIT",
+     "SEARCH_BALL",
+     "TRACK_BALL",
+     "CAPTURED",
+     "FIND_GOAL",
+     "GOAL_LOST",
+     "APPROACH_GOAL",
+     "BACKOFF_GOAL",
+     "GOAL_FOUND"
+    ],
+    "params": "SEARCH_BALL_W=0.41 rad/s(实际约23deg/s, 为原实际2倍), FIND_GOAL_W=0.56 rad/s(实际约32deg/s, 2倍), FIND_GOAL_RAMP_S=0.8, FIND_GOAL_FULL_RAD=450deg(陀螺仪)/560deg(里程计兜底), FIND_GOAL_TIMEOUT_S=20, CAPTURED_HOLD_S=0.5, GOAL_LOST_HOLD_S=1.0, GOAL_LOST_AUTO_SEARCH=1(未同框超时自动重试), TRACK_X_KP=0.00127, TRACK_W_MAX=0.41, deadband 80px, TRACK_V_ALIGN=0.011 m/s, TRACK_V_APPROACH=0.063 m/s(实际速度与原0.180一致), TRACK_LOST_CONFIRM_FRAMES=4, BALL_ESCAPE_CONFIRM_FRAMES=2, GOAL_APPROACH_V=0.021/0.0063 m/s, GOAL_APPROACH_W_MAX=0.32, GOAL_APPROACH_X_KP=0.0011, GOAL_NEAR_Y2=420, GOAL_NEAR_CONFIRM_FRAMES=3, GOAL_BACKOFF_V=-0.060 m/s(真实-6cm/s), GOAL_BACKOFF_DIST_M=0.10(里程计闭环), GOAL_BACKOFF_TIMEOUT_S=6.0, GOAL_VERIFY_TIMEOUT_S=5.0, GOAL_BOTH_CONFIRM_FRAMES=2",
+    "behavior": "SEARCH_BALL 原地左转找球; 检测到球 -> TRACK_BALL 视觉P跟踪; 入框候选->CAPTURED(停0.5s)->FIND_GOAL 原地转找门(2类模型 goal 检测); 看到 goal -> APPROACH_GOAL 对准前进 -> goal_y2>=420 连续3帧 -> BACKOFF_GOAL 里程计闭环后退10cm -> 后退过程+停稳后球和goal同帧累计2帧 -> GOAL_FOUND 彻底停车(speed_ctrl_reset, 无出口); 5s未同框 -> GOAL_LOST -> 1s后自动 SEARCH_BALL 重试(没同框就再来); 找球优先: FIND_GOAL/GOAL_LOST/APPROACH_GOAL 阶段连续2帧检测到球立即回 TRACK_BALL; 普通 FIND_GOAL 450deg/20s 未见门 -> GOAL_LOST 停1s后自动回 SEARCH_BALL; 侧边出界/丢4帧 -> SEARCH_BALL",
+    "speed_tuning_20261228": "12:30 转动+10~20%、前进x2~3; 18:36 前进再翻倍; 18:50 修正 ENC_CPR=6000 后按真实单位重写全部速度宏: 旋转整体x2, 前进保持原实际速度(0.063 m/s)",
+    "open_issue_C": "APPROACH_GOAL 无超时/最大行程: goal 可见但 goal_y2 始终<420 时会一直前进; 用户暂未要求修改"
+   },
+   "BSP/GYRO/gyro.c|h": {
+    "api": [
+     "gyro_init",
+     "gyro_update",
+     "gyro_get_yaw_rad",
+     "gyro_get_wz_radps",
+     "gyro_reset_yaw",
+     "gyro_is_ok"
+    ],
+    "source": "BSP/QMI8658A (官方26例程驱动) + BSP/IIC/myiic",
+    "params": "GYRO_Z_SIGN=1 in gyro.h (左转应为正; 若为负改-1)",
+    "usage": "状态机用陀螺仪Z轴积分角速率判 360deg (gyro_is_ok() 时优先, 否则退回编码器里程计)"
+   }
+  },
+  "build_steps": [
+   "e2 studio 导入 01_firmware/projects/40_pingpong_car",
+   "双击 configuration.xml -> Generate Project Content (生成 ra_gen: g_timer_motor_left/right, g_ext_irq_enc_1a/1b/2a/2b)",
+   "Build Project -> Debug/40_pingpong_car.srec",
+   "RFP 烧录, XCOM 115200 查看自检日志"
+  ],
+  "self_test_sequence": [
+   "stop 1s",
+   "forward L=300 R=300 2s",
+   "backward -300 -300 2s",
+   "spin_left -300 +300 2s",
+   "spin_right +300 -300 2s",
+   "motor_disable"
+  ],
+  "tuning": "若某轮转向与指令相反改 MOTOR_xxx_SIGN; 若前进时某轮计数为负改 ENCODER_xxx_SIGN",
+  "verified_mapping_20261227": {
+   "finding": "首版自检发现 TB6612 通道 A(PWMA/AIN/GPT10/P408) 实际接的是右轮, 通道 B(PWMB/BIN/GPT11/P710) 实际接的是左轮; 两个编码器在各自轮前进时计数都递减",
+   "motor_left": {
+    "channel": "B",
+    "timer": "g_timer_pwm_b",
+    "pwm_pin": "GTIOC11B/P710",
+    "in1": "P705(BIN1)",
+    "in2": "P709(BIN2)",
+    "sign": 1
+   },
+   "motor_right": {
+    "channel": "A",
+    "timer": "g_timer_pwm_a",
+    "pwm_pin": "GTIOC10A/P408",
+    "in1": "PB00(AIN1)",
+    "in2": "PB02(AIN2)",
+    "sign": -1
+   },
+   "encoder_left": {
+    "pins": "2A=P008(IRQ12), 2B=P007(IRQ28)",
+    "sign": -1
+   },
+   "encoder_right": {
+    "pins": "1A=P012(IRQ15), 1B=P009(IRQ13)",
+    "sign": -1
+   },
+   "note": "已在 motor.c 的 s_ch 表与 encoder.c 的回调映射/sign 宏中处理; 若以后把电机 6Pin 插头 A/B 换回 A=左/B=右, 需同步改回"
+  },
+  "self_test_result_20261227": "首轮: 通道A/B与左右轮相反; 软件修正后复测通过: forward 两轮前进且计数递增(L~3450/R~3220 cps @300), backward 递减, spin_left L负R正, spin_right L正R负; 结束时 STBY 拉低停车; 之后新增速度PI+里程计+状态机(串口模拟goal), 待烧录验证",
+  "speed_note": "指令300时左~3450 / 右~3220 counts/s (左略快约7%); 尚未换算成 m/s, 需要轮径/减速比/PPR 标定",
+  "serial_commands": {
+   "s": "SEARCH_BALL 原地慢转找球(28.6deg/s), 每360°打日志(上电自动进入)",
+   "c": "模拟球进框 CAPTURED -> 停0.5s -> FIND_GOAL 原地转(57deg/s), 转满360+10°未见门 -> GOAL_LOST 停车",
+   "x": "复位到 INIT 停车(再发 s 重新搜索)",
+   "note": "串口与板载按键等效; 下地不接串口时用 KEY0/KEY1/KEY2"
+  },
+  "control_loop": "hal_entry 上电自动 SEARCH_BALL; 200 Hz(DWT): odometry_update -> sm_update -> speed_ctrl_update; 串口轮询单字符命令; 500 ms 打印状态行",
+  "chassis_geometry": {
+   "wheel_diameter_mm": 65,
+   "wheel_radius_m": 0.0325,
+   "wheelbase_m": 0.135,
+   "wheelbase_note": "实测轮中心到中心 13~14cm"
+  },
+  "status_line_format": "st=<state> th=<deg> v=<cm/s> w=<deg/s> Lc/Rc=<counts/s> cnt=<left_count>/<right_count>; 每500ms一行",
+  "auto_demo": {
+   "enabled": true,
+   "macro": "AUTO_DEMO in src/hal_entry.c",
+   "trigger": "SEARCH_BALL 转满 1 圈(陀螺仪/里程计累计 2pi)后自动触发 CAPTURED",
+   "sequence": "SEARCH_BALL 1圈(~12.5s, 编码器里程计) -> 自动 CAPTURED(停0.5s) -> FIND_GOAL(0.7rad/s, 450deg约11.2s) -> GOAL_LOST 停车",
+   "note": "脱机(只接充电宝)即可看完整动作; 串口命令或按键会关闭自动演示"
+  },
+  "known_issue_20261227": "落地负载下 FIND_GOAL 原地转实际角度不足(打滑, 编码器数轮转但车体少转); 已降 FIND_GOAL_W 到0.7、减缓目标斜率到2500; 根本解决可用板载 QMI8658A 测真实转角或做 ENC_CPR 标定+增加抓地",
+  "gyro_boot_note": "上电后 gyro_init 约需 2~3 s (含驱动内部零偏校准 140 次采样), 期间保持车静止; 串口打印 gyro OK (QMI8658A) 后开始动作",
+  "board_keys": {
+   "KEY0": "P003, 按下=模拟球进框(captured)",
+   "KEY1": "P005, 按下=停车(reset)",
+   "KEY2": "P010, 按下=重新找球(search)",
+   "note": "GPIO 输入上拉已在 configuration.xml 中, 低电平有效, 5ms 扫描 20ms 消抖; 可替代串口命令"
+  },
+  "gyro_note": "板载 QMI8658A(U5, IIC0 P409/P410, 原理图 SDO/SA0 与 CS 均接 VCC3.3) 已启用: hal_entry.c USE_GYRO=1; gyro_init 先按 0x6A 初始化, 失败则用 R_IIC_MASTER_SlaveAddressSet 换 0x6B 再试一次; myiic.c 已修掉原 wait_event 无超时死循环(20ms 超时返回 FSP_ERR_TIMEOUT/ABORTED 并打 log_e); 初始化成功后约 2-3s 完成校准(qmi8658_calibration 内含 2s 延时), 期间车保持静止; 方向反了改 gyro.h GYRO_Z_SIGN=-1; 状态行 gy= 为陀螺仪航向; 若 gyro 初始化失败自动退回编码器里程计, 此时 FIND_GOAL 用 560deg 阈值补偿打滑",
+  "known_issue_20261228": "C(未改): APPROACH_GOAL 无超时/最大行程; ENC_CPR=6000 待手转一轮精标(影响10cm后退±15%); 入框判定 cy>=390 仍为占位阈值待标定; 旋转翻倍后甩球概率可能上升; 18:57 版本待 Build/烧录实测",
+  "ai_run_states": [
+   "SEARCH_BALL",
+   "TRACK_BALL",
+   "FIND_GOAL",
+   "GOAL_LOST",
+   "APPROACH_GOAL",
+   "BACKOFF_GOAL"
+  ],
+  "recent_changes_20261228": [
+   "相机初始化补回 OV5640 对焦/画质调优(与27/28训练数据一致), AI失败日志 rc=%d",
+   "Vela 模型重编为 ethos-u55-256 / Sram_Only (cfg 0x3008), 替换 BSP/AI/model C数组, 修复 rc=-2; 旧 u55-128 备份 05_archive/40_ai_model_u55_128_wrong_cfg/",
+   "启用陀螺仪 USE_GYRO=1, FIND_GOAL 20s超时兜底 + 陀螺仪失败退回里程计560deg, 状态行加 gy=",
+   "修复 myiic.c wait_event 无超时死循环; gyro.c 0x6A 失败自动换 0x6B",
+   "2类模型(ball+goal)接入: 新增 APPROACH_GOAL/BACKOFF_GOAL/GOAL_FOUND, 18:27 构建成功",
+   "18:36 A/B: APPROACH_GOAL 也做球优先, 连续2帧见球即回 TRACK_BALL, 去掉 cy<390 门槛; D: 后退10cm里程计闭环; 球+goal同框2帧 -> GOAL_FOUND",
+   "18:50 ENC_CPR 2112->6000 (10cm实测3-4cm), 全部速度宏按真实单位重写; 旋转x2; 前进保持原实际速度(TRACK_V_APPROACH=0.063 m/s 等价原0.180)",
+   "18:50~18:57 GOAL_FOUND/GOAL_LOST 清PI积分; 同框(含后退过程累计2帧, 5s超时)后 GOAL_FOUND 彻底停; 未同框超时 -> GOAL_LOST -> 1s后自动 SEARCH_BALL 重试"
+  ],
+  "docs": "HANDOVER_AI.md 第0节速览 + 第13节变更日志(2026-12-28 18:36); README 当前状态同步",
+  "motor_capability": {
+   "full_duty_cps": "6500~6600 counts/s (用户实测, 满占空比 duty 255 外推)",
+   "max_linear_mps_at_cpr6000": 0.22,
+   "current_max_target_cps": 1851,
+   "note": "当前目标约满速28%, 余量充足"
+  },
+  "verified_20261228_1920": "用户反馈当前版本(18:57代码)功能圆满完成: 2类检测/追球/进框/找门/对准/后退10cm/同框停车 均正常"
+ },
+ "model": {
+  "current": "2 类 YOLOv8 tiny w07 (ball+goal), imgsz 320, int8 TFLite + Vela ethos-u55-256 / Sram_Only",
+  "source_pt": "05_archive/incoming_2cls_20261228/交付完整包_2cls_ball_goal_v2.zip (04_ai/exports/v2_tinyw07_2cls/)",
+  "exports_dir": "04_ai/exports/v2_tinyw07_2cls/",
+  "board_model_c": "01_firmware/projects/40_pingpong_car/BSP/AI/model/ (ball_model_data.c, ball_command_stream.c, ball_invoke.c ...)",
+  "classes": {
+   "0": "ball",
+   "1": "goal"
+  },
+  "quant": {
+   "input": "int8 [1,320,320,3] scale 1/255 zp -128",
+   "scores": "int8 [1,2,2100] scale 1/256 zp -128",
+   "boxes": "int8 [1,4,2100] scale 3.6289253 zp -111"
+  },
+  "pc_val_int8_conf035": {
+   "ball": {
+    "P": 1.0,
+    "R": 0.97
+   },
+   "goal": {
+    "P": 1.0,
+    "R": 0.988
+   },
+   "val_images": 89
+  },
+  "backup_old_single_class": "05_archive/40_ai_model_before_2cls_20261228/",
+  "docs": "04_ai/MODEL_INFO.md, 04_ai/exports/v2_tinyw07_2cls/conversion_report.md"
+ },
+ "archive_note": "2026-12-28 20:45: 06_incoming/06_outgoing 已归并到 05_archive/ 并删除空目录; projects 下重复 zip 移到 05_archive/duplicate_project_zips; yolo11n/yolo26n 移到 05_archive/unused_pretrained_weights"
+}

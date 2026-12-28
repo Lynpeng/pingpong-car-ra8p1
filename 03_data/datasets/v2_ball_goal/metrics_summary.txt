@@ -1,0 +1,8 @@
+model_cfg: yolov8n_tinyw07_2cls.yaml
+epochs: 300, imgsz: 320, batch: 32, device: cuda:0
+mAP50: 0.98857
+mAP50-95: 0.86912
+precision: 0.99509
+recall: 0.97854
+class 0 (ball): mAP50=0.99694 mAP50-95=0.90435 P=0.99019 R=0.96970
+class 1 (goal): mAP50=0.98020 mAP50-95=0.83389 P=1.00000 R=0.98738
